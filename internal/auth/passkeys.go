@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"base/internal/store/sqlc"
 
@@ -84,7 +85,14 @@ func (s *Service) ListPasskeys(ctx context.Context, userID int64) ([]Passkey, er
 		if row.Name.Valid && strings.TrimSpace(row.Name.String) != "" {
 			name = row.Name.String
 		}
-		passkeys = append(passkeys, Passkey{
+		var lastUsed *time.Time
+		if row.LastUsedAt.Valid {
+			lastUsed = &row.LastUsedAt.Time
+		} else if row.UpdatedAt.After(row.CreatedAt) {
+			// Before the migration only successful assertions updated this row.
+			lastUsed = &row.UpdatedAt
+		}
+		passkeys = append(passkeys, Passkey{LastUsedAt: lastUsed,
 			ID: row.ID, Name: name, Transports: append([]string(nil), row.Transports...),
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		})
@@ -104,14 +112,17 @@ func (s *Service) DeletePasskey(ctx context.Context, userID, passkeyID int64) er
 		return err
 	}
 
-	deleted, err := s.queries.DeletePasskeyCredential(ctx, sqlc.DeletePasskeyCredentialParams{ID: passkeyID, UserID: userID})
-	if err != nil {
+	return s.withTx(ctx, func(q *sqlc.Queries) error {
+		deleted, err := q.DeletePasskeyCredential(ctx, sqlc.DeletePasskeyCredentialParams{ID: passkeyID, UserID: userID})
+		if err != nil {
+			return err
+		}
+		if deleted == 0 {
+			return ErrPasskeyNotFound
+		}
+		_, err = q.EnqueueEmail(ctx, sqlc.EnqueueEmailParams{Template: "passkey-removed", Recipient: user.Email, Subject: "A passkey was removed from your account", Payload: []byte("{}"), AvailableAt: immediateEmailAvailableAt()})
 		return err
-	}
-	if deleted == 0 {
-		return ErrPasskeyNotFound
-	}
-	return nil
+	})
 }
 
 func (s *Service) BeginPasskeyLogin() (*protocol.CredentialAssertion, []byte, error) {

@@ -28,7 +28,7 @@ INSERT INTO passkey_credentials (
     credential_data
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, user_id, credential_id, credential_public_key, attestation_type, aaguid, sign_count, clone_warning, transports, name, credential_data, created_at, updated_at
+RETURNING id, user_id, credential_id, credential_public_key, attestation_type, aaguid, sign_count, clone_warning, transports, name, credential_data, created_at, updated_at, last_used_at
 `
 
 type CreatePasskeyCredentialParams struct {
@@ -72,6 +72,7 @@ func (q *Queries) CreatePasskeyCredential(ctx context.Context, arg CreatePasskey
 		&i.CredentialData,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastUsedAt,
 	)
 	return i, err
 }
@@ -96,7 +97,7 @@ func (q *Queries) DeletePasskeyCredential(ctx context.Context, arg DeletePasskey
 }
 
 const listPasskeyCredentialsByUserID = `-- name: ListPasskeyCredentialsByUserID :many
-SELECT id, user_id, credential_id, credential_public_key, attestation_type, aaguid, sign_count, clone_warning, transports, name, credential_data, created_at, updated_at
+SELECT id, user_id, credential_id, credential_public_key, attestation_type, aaguid, sign_count, clone_warning, transports, name, credential_data, created_at, updated_at, last_used_at
 FROM passkey_credentials
 WHERE user_id = $1
 ORDER BY id ASC
@@ -125,6 +126,7 @@ func (q *Queries) ListPasskeyCredentialsByUserID(ctx context.Context, userID int
 			&i.CredentialData,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.LastUsedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -149,7 +151,8 @@ SET
     clone_warning = $6,
     transports = $7,
     name = COALESCE($8, name),
-    credential_data = $9
+    credential_data = $9,
+    last_used_at = CURRENT_TIMESTAMP
 WHERE credential_id = $1
 `
 

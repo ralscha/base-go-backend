@@ -127,6 +127,9 @@ func buildMessage(from, to, subject, body string) []byte {
 }
 
 func renderBody(email sqlc.EmailOutbox) (string, error) {
+	if email.Template == "passkey-removed" {
+		return "A passkey was removed from your account. If you did not remove it, review your sign-in methods and contact your account administrator.", nil
+	}
 	var payload map[string]any
 	if len(email.Payload) > 0 {
 		if err := json.Unmarshal(email.Payload, &payload); err != nil {

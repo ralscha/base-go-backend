@@ -676,8 +676,8 @@ func TestPasskeyBeginFlowsGenerateSessions(t *testing.T) {
 
 func TestPasskeyCredentialPersistenceAndLookup(t *testing.T) {
 	ctx := context.Background()
-	_, queries := newAuthTestDB(t, ctx)
-	service := &Service{queries: queries}
+	db, queries := newAuthTestDB(t, ctx)
+	service := newAuthTestService(db, queries)
 
 	user := createAuthTestUser(t, ctx, queries, "passkey-store", "passkey-store@example.com")
 	if err := queries.MarkUserEmailVerified(ctx, user.ID); err != nil {
@@ -706,6 +706,9 @@ func TestPasskeyCredentialPersistenceAndLookup(t *testing.T) {
 	}
 	if len(rows) != 1 {
 		t.Fatalf("len(rows) = %d, want 1", len(rows))
+	}
+	if rows[0].LastUsedAt.Valid {
+		t.Fatal("new passkey already marked used")
 	}
 	if !rows[0].Name.Valid || rows[0].Name.String != "Passkey" {
 		t.Fatalf("row name = %+v, want default Passkey", rows[0].Name)
@@ -776,7 +779,7 @@ func TestPasskeyCredentialPersistenceAndLookup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPasskeys() error = %v", err)
 	}
-	if len(passkeys) != 1 || passkeys[0].ID != rows[0].ID || passkeys[0].Name != "Passkey" {
+	if len(passkeys) != 1 || passkeys[0].LastUsedAt == nil || passkeys[0].ID != rows[0].ID || passkeys[0].Name != "Passkey" {
 		t.Fatalf("ListPasskeys() = %+v, want safe credential metadata", passkeys)
 	}
 	if err := service.DeletePasskey(ctx, user.ID, rows[0].ID); err != nil {
@@ -784,6 +787,10 @@ func TestPasskeyCredentialPersistenceAndLookup(t *testing.T) {
 	}
 	if err := service.DeletePasskey(ctx, user.ID, rows[0].ID); !errors.Is(err, ErrPasskeyNotFound) {
 		t.Fatalf("DeletePasskey(missing) error = %v, want %v", err, ErrPasskeyNotFound)
+	}
+	var count int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM email_outbox WHERE template='passkey-removed' AND recipient=$1", user.Email).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("removal confirmations = %d, err = %v", count, err)
 	}
 }
 

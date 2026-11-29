@@ -74,11 +74,12 @@ type TOTPSetup struct {
 }
 
 type Passkey struct {
-	ID         int64     `json:"id"`
-	Name       string    `json:"name"`
-	Transports []string  `json:"transports"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+	Transports []string   `json:"transports"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 type RegisterInput struct {

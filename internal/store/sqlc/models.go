@@ -97,6 +97,7 @@ type PasskeyCredential struct {
 	CredentialData      dbtype.RawMessage
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	LastUsedAt          sql.NullTime
 }
 
 type Role struct {

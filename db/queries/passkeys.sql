@@ -35,5 +35,6 @@ SET
     clone_warning = $6,
     transports = $7,
     name = COALESCE($8, name),
-    credential_data = $9
+    credential_data = $9,
+    last_used_at = CURRENT_TIMESTAMP
 WHERE credential_id = $1;
